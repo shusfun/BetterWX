@@ -41,6 +41,17 @@ pub fn message_title(title: &str, message: &str) {
     }
 }
 
+pub fn confirm_title(title: &str, message: &str) -> bool {
+    unsafe {
+        MessageBoxW(
+            null_mut(),
+            wide(message).as_ptr(),
+            wide(title).as_ptr(),
+            MB_YESNO | MB_ICONWARNING | MB_SETFOREGROUND | MB_TOPMOST,
+        ) == IDYES
+    }
+}
+
 struct DiagnosticWindow {
     text: String,
     app: tauri::AppHandle,

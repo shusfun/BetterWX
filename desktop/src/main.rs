@@ -48,7 +48,7 @@ fn run() -> Result<(), String> {
         let r = if args[1] == "--engine-scan" {
             patch::scan(p, &task)
         } else {
-            patch::change(p, args[1] == "--engine-enable", &task)
+            patch::change(p, args[1] == "--engine-enable", false, &task)
         };
         let value = r.map(|s| serde_json::to_value(s).unwrap());
         task.finish(value.clone());

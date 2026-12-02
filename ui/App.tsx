@@ -69,6 +69,26 @@ export default function App() {
     return () => { alive = false; disposers.forEach((off) => off()); initialized.current = false; };
   }, [receive, run]);
 
+  async function toggleRevoke(nextEnabled: boolean) {
+    setError('');
+    setBusy(true);
+    try {
+      const prep = await invoke<{ proceed: boolean; terminate: boolean }>('prepare_revoke_toggle', {
+        path,
+        enabled: nextEnabled,
+      });
+      if (!prep.proceed) {
+        setBusy(false);
+        return;
+      }
+      await invoke('set_revoke', { path, enabled: nextEnabled, terminate: prep.terminate });
+    } catch (e) {
+      setError(String(e));
+      void invoke('open_notice', { title: '操作未完成', message: String(e) });
+      setBusy(false);
+    }
+  }
+
   async function pick() {
     try {
       const selected = await invoke<string | null>('pick_weixin');
@@ -117,7 +137,7 @@ export default function App() {
       <div className="protection-row">
         <div className={`protection-icon ${enabled ? 'enabled' : ''}`}><ShieldCheck size={25} /></div>
         <div className="protection-label"><strong>防撤回</strong><span>{status?.issue ?? (enabled ? '已开启' : supported ? '未开启' : '等待检测')}</span></div>
-        <button className="switch" role="switch" aria-label="防撤回" aria-checked={enabled} disabled={!desktop || busy || !supported} onClick={() => void run('set_revoke', { path, enabled: !enabled })}><span /></button>
+        <button className="switch" role="switch" aria-label="防撤回" aria-checked={enabled} disabled={!desktop || busy || !supported} onClick={() => void toggleRevoke(!enabled)}><span /></button>
       </div>
       {downloading && <div className="progress-row" aria-label="下载进度"><progress max={task.total} value={task.bytes} /><span>{Math.round(task.bytes / task.total * 100)}%</span><span className="speed">{speedText(task.speed)}</span><button className="mini-button" title="暂停下载" aria-label="暂停下载" onClick={() => void invoke('cancel')}><Pause size={14} /></button></div>}
       {task?.status === 'paused' && task.action.includes('下载') && <button className="resume-row" onClick={() => void run('download_update')}><Play size={13} />继续下载</button>}

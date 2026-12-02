@@ -104,13 +104,69 @@ fn scan(app: tauri::AppHandle, state: State<AppState>, path: String) -> Result<S
     })
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct TogglePreparation {
+    proceed: bool,
+    terminate: bool,
+}
+
+struct BusyGuard(Arc<AtomicBool>);
+
+impl Drop for BusyGuard {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
+}
+
+#[tauri::command]
+async fn prepare_revoke_toggle(
+    state: State<'_, AppState>,
+    path: String,
+    enabled: bool,
+) -> Result<TogglePreparation> {
+    if state
+        .busy
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .is_err()
+    {
+        return Err("已有任务正在进行，请等待完成".into());
+    }
+    let _guard = BusyGuard(state.busy.clone());
+    tauri::async_runtime::spawn_blocking(move || {
+        let processes = patch::running_weixin_processes(&path)?;
+        if processes.is_empty() {
+            return Ok(TogglePreparation {
+                proceed: true,
+                terminate: false,
+            });
+        }
+        let prompt = patch::format_kill_prompt(enabled, &processes);
+        #[cfg(windows)]
+        let confirmed = crate::native::confirm_title("检测到微信仍在运行", &prompt);
+        #[cfg(not(windows))]
+        let confirmed = {
+            let _ = prompt;
+            false
+        };
+        Ok(TogglePreparation {
+            proceed: confirmed,
+            terminate: confirmed,
+        })
+    })
+    .await
+    .map_err(|e| format!("检查进程状态失败：{e}"))?
+}
+
 #[tauri::command]
 fn set_revoke(
     app: tauri::AppHandle,
     state: State<AppState>,
     path: String,
     enabled: bool,
+    terminate: Option<bool>,
 ) -> Result<String> {
+    let terminate = terminate.unwrap_or(false);
     begin(
         app,
         &state,
@@ -119,7 +175,9 @@ fn set_revoke(
         } else {
             "关闭防撤回"
         },
-        move |task, _| Ok(json!({"kind":"scan","status":patch::change(&path,enabled,&task)?})),
+        move |task, _| {
+            Ok(json!({"kind":"scan","status":patch::change(&path,enabled,terminate,&task)?}))
+        },
     )
 }
 
@@ -290,6 +348,7 @@ pub fn run(session: PathBuf) -> Result<()> {
             info,
             pick_weixin,
             scan,
+            prepare_revoke_toggle,
             set_revoke,
             check_update,
             download_update,
