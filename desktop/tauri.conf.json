@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "BetterWX",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "identifier": "io.github.shusfun.betterwx",
   "build": {
     "beforeDevCommand": "pnpm dev",

@@ -108,7 +108,7 @@ checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 
 [[package]]
 name = "betterwx"
-version = "2.2.0"
+version = "2.2.1"
 dependencies = [
  "crossterm",
  "exarmo-aarch64",
@@ -128,7 +128,7 @@ dependencies = [
 
 [[package]]
 name = "betterwx-desktop"
-version = "2.2.0"
+version = "2.2.1"
 dependencies = [
  "base64 0.22.1",
  "betterwx",
